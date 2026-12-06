@@ -439,7 +439,44 @@ def render(e):
     return "\n".join(L)
 
 
+def send_telegram(text):
+    """환경변수 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 있으면 텔레그램으로 전송(4000자 단위로 나눔)."""
+    import os, urllib.parse
+    tok, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if not tok or not chat:
+        return "텔레그램 미설정(TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID 없음)"
+    chunks, cur = [], ""
+    for line in text.split("\n"):
+        if len(cur) + len(line) + 1 > 4000:
+            chunks.append(cur); cur = ""
+        cur += line + "\n"
+    chunks.append(cur)
+    for c in chunks:
+        data = urllib.parse.urlencode({"chat_id": chat, "text": c, "disable_web_page_preview": "true"}).encode()
+        try:
+            with urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage", data=data, timeout=30) as r:
+                if r.status != 200:
+                    return f"텔레그램 전송 실패(HTTP {r.status})"
+        except Exception as ex:  # 토큰이 출력에 섞이지 않게 예외 종류만 표시
+            return f"텔레그램 전송 실패({type(ex).__name__}: {getattr(ex, 'code', '')})"
+    return f"텔레그램 전송 완료({len(chunks)}개 메시지)"
+
+
+def telegram_chat_ids():
+    """봇에게 메시지를 한 번 보낸 뒤 실행하면 chat_id 후보를 보여줌."""
+    import os
+    tok = os.environ.get("TELEGRAM_BOT_TOKEN")
+    if not tok:
+        return "TELEGRAM_BOT_TOKEN 없음"
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/getUpdates", timeout=30) as r:
+        res = json.loads(r.read())["result"]
+    ids = {(u.get("message") or u.get("channel_post") or {}).get("chat", {}).get("id"): (u.get("message") or u.get("channel_post") or {}).get("chat", {}).get("title") or "개인 대화" for u in res}
+    return "\n".join(f"{k}  {v}" for k, v in ids.items() if k) or "최근 메시지 없음 — 봇에게 아무 말이나 보낸 뒤 다시 실행"
+
+
 if __name__ == "__main__":
+    if "--chat-id" in sys.argv:
+        print(telegram_chat_ids()); sys.exit()
     rp = HERE / "research.json"
     rs = json.loads(rp.read_text()) if rp.exists() else {}
     s = collect()
@@ -451,3 +488,5 @@ if __name__ == "__main__":
         print(json.dumps({k: v for k, v in e.items() if k != "sig"} | {"sig": e["sig"]}, ensure_ascii=False, default=str, indent=1))
     else:
         print(rep)
+    if "--telegram" in sys.argv:
+        print("\n[" + send_telegram(rep) + "]")

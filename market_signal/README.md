@@ -28,3 +28,14 @@ python3 market_signal/signals.py --json   # 판정 내부값
 - 미국 동부 16:30 이전의 당일 Yahoo 값(장중 값)은 버림.
 - 표준 라이브러리만 사용(requests 불필요).
 - FRED는 브라우저 User-Agent에 응답을 지연시켜서 curl UA로 요청함.
+
+## 텔레그램 전송
+
+환경 설정(클라우드 환경 메뉴 → Edit → 환경 변수)에 아래 두 값을 넣으면 `--telegram` 옵션으로 리포트를 봇이 보냄.
+
+- `TELEGRAM_BOT_TOKEN` : BotFather 가 준 봇 토큰
+- `TELEGRAM_CHAT_ID`   : 받을 대화 ID. 모르면 봇에게 아무 말이나 보낸 뒤 `python3 market_signal/signals.py --chat-id`
+
+```bash
+python3 market_signal/signals.py --telegram
+```

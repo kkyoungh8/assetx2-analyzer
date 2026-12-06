@@ -453,8 +453,12 @@ def send_telegram(text):
     if not re.fullmatch(r"\d+:[A-Za-z0-9_-]{20,}", tok):
         bad = sorted({f"U+{ord(ch):04X}" for ch in tok if not (ch.isascii() and (ch.isalnum() or ch in ":_-"))})
         return f"텔레그램 토큰 형식 오류(길이 {len(tok)}, 콜론 {tok.count(':')}개, 허용 안 되는 문자 {bad or '없음'}) — '숫자:영문숫자' 형태로 다시 입력 필요"
-    if not re.fullmatch(r"-?\d+", chat):
-        return f"TELEGRAM_CHAT_ID 형식 오류(숫자만 허용, 현재 길이 {len(chat)})"
+    m = re.search(r"-?\d{5,}", chat)  # 'Id: 123456789' 처럼 붙여 넣어도 숫자만 사용
+    if m:
+        chat = m.group(0)
+    elif not re.fullmatch(r"@[A-Za-z0-9_]{5,}", chat):
+        kinds = "".join(sorted({"한" if not c.isascii() else "숫" if c.isdigit() else "영" if c.isalpha() else "기" for c in chat}))
+        return f"TELEGRAM_CHAT_ID 형식 오류(숫자 ID 필요, 현재 길이 {len(chat)}, 포함 문자 종류 {kinds})"
     chunks, cur = [], ""
     for line in text.split("\n"):
         if len(cur) + len(line) + 1 > 4000:
